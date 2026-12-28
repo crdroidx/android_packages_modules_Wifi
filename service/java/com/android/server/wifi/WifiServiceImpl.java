@@ -108,6 +108,7 @@ import android.net.InetAddresses;
 import android.net.MacAddress;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
 import android.net.NetworkStack;
 import android.net.TetheringManager;
 import android.net.Uri;
@@ -404,9 +405,13 @@ public class WifiServiceImpl extends IWifiManager.Stub {
 
     private final DefaultClientModeManager mDefaultClientModeManager;
 
+    // Only accessed on the main thread.
+    private boolean mIsWifiTimeoutScheduled = false;
+
     private final OnAlarmListener mWifiTimeoutListener = new OnAlarmListener() {
         @Override
         public void onAlarm() {
+            mIsWifiTimeoutScheduled = false;
             if (getWifiEnabledState() == WifiManager.WIFI_STATE_ENABLED
                     && getCurrentNetwork() == null) {
                 setWifiEnabled(mContext.getPackageName(), false);
@@ -1169,9 +1174,12 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                             } else if (PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED
                                     .equals(action)) {
                                 handleIdleModeChanged();
-                            } else if (action.equals(WifiManager.NETWORK_STATE_CHANGED_ACTION) ||
-                                    action.equals(WifiManager.WIFI_STATE_CHANGED_ACTION)) {
-                                setWifiTimeout();
+                            } else if (WifiManager.NETWORK_STATE_CHANGED_ACTION.equals(action)) {
+                                NetworkInfo info = intent.getParcelableExtra(
+                                        WifiManager.EXTRA_NETWORK_INFO);
+                                updateWifiTimeout(info != null && info.isConnected());
+                            } else if (WifiManager.WIFI_STATE_CHANGED_ACTION.equals(action)) {
+                                updateWifiTimeout(mActiveModeWarden.getCurrentNetwork() != null);
                             }
                         }
                     },
@@ -1211,8 +1219,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                     new ContentObserver(new Handler(mContext.getMainLooper())) {
                         @Override
                         public void onChange(boolean selfChange) {
-                            super.onChange(selfChange);
-                            setWifiTimeout();
+                            cancelWifiTimeout();
+                            updateWifiTimeout(mActiveModeWarden.getCurrentNetwork() != null);
                         }
                     }
             );
@@ -1404,17 +1412,28 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 TAG + "#handleUserStop");
     }
 
-    private void setWifiTimeout() {
-        long wifiTimeoutMillis = Settings.Global.getLong(mContext.getContentResolver(),
-                WIFI_OFF_TIMEOUT, 0);
-        AlarmManager alarmManager = mContext.getSystemService(AlarmManager.class);
-        alarmManager.cancel(mWifiTimeoutListener);
-        if (wifiTimeoutMillis != 0) {
-            final long timeout = SystemClock.elapsedRealtime() + wifiTimeoutMillis;
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, timeout,
-                    TAG, new HandlerExecutor(new Handler(mContext.getMainLooper())), null,
-                    mWifiTimeoutListener);
+    private void cancelWifiTimeout() {
+        if (!mIsWifiTimeoutScheduled) return;
+        mIsWifiTimeoutScheduled = false;
+        mContext.getSystemService(AlarmManager.class).cancel(mWifiTimeoutListener);
+    }
+
+    private void updateWifiTimeout(boolean isConnected) {
+        if (isConnected || mActiveModeWarden.getWifiState() != WifiManager.WIFI_STATE_ENABLED) {
+            cancelWifiTimeout();
+            return;
         }
+        // Keep the running timer, so that failed connection attempts don't extend it.
+        if (mIsWifiTimeoutScheduled) return;
+        long timeoutMillis = Settings.Global.getLong(mContext.getContentResolver(),
+                WIFI_OFF_TIMEOUT, 0);
+        if (timeoutMillis <= 0) return;
+        mIsWifiTimeoutScheduled = true;
+        mContext.getSystemService(AlarmManager.class).setExactAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + timeoutMillis, TAG,
+                new HandlerExecutor(new Handler(mContext.getMainLooper())), null,
+                mWifiTimeoutListener);
     }
 
     /**
