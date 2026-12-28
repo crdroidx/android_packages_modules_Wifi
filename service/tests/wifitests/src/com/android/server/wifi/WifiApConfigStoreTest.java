@@ -96,8 +96,6 @@ public class WifiApConfigStoreTest extends WifiBaseTest {
     private static final String TEST_DEFAULT_2G_CHANNEL_LIST = "1,2,3,4,5,6";
     private static final String TEST_DEFAULT_AP_SSID = "TestAP";
     private static final String TEST_DEFAULT_HOTSPOT_SSID = "TestShare";
-    private static final int RAND_SSID_INT_MIN = 1000;
-    private static final int RAND_SSID_INT_MAX = 9999;
     private static final String TEST_CHAR_SET_AS_STRING = "abcdefghijklmnopqrstuvwxyz0123456789";
     private static final String TEST_STRING_UTF8_WITH_30_BYTES = "智者務其實愚者爭虛名";
     private static final String TEST_STRING_UTF8_WITH_32_BYTES = "ΣωκράτηςΣωκράτης";
@@ -276,13 +274,9 @@ public class WifiApConfigStoreTest extends WifiBaseTest {
 
     private void verifyDefaultApConfig(SoftApConfiguration config, String expectedSsid,
             boolean isSaeSupport, boolean isMacRandomizationSupport, boolean isBridgedApSupport) {
-        String[] splitSsid = config.getWifiSsid().getUtf8Text().toString().split("_");
-        assertEquals(2, splitSsid.length);
-        assertEquals(expectedSsid, splitSsid[0]);
+        assertEquals(expectedSsid, config.getWifiSsid().getUtf8Text().toString());
         assertEquals(SoftApConfiguration.BAND_2GHZ, config.getBand());
         assertFalse(config.isHiddenSsid());
-        int randomPortion = Integer.parseInt(splitSsid[1]);
-        assertTrue(randomPortion >= RAND_SSID_INT_MIN && randomPortion <= RAND_SSID_INT_MAX);
         if (isSaeSupport) {
             assertEquals(SECURITY_TYPE_WPA3_SAE_TRANSITION, config.getSecurityType());
         } else {
@@ -324,12 +318,8 @@ public class WifiApConfigStoreTest extends WifiBaseTest {
 
     private void verifyDefaultLocalOnlyApConfig(SoftApConfiguration config, String expectedSsid,
             int expectedApBand, boolean isSaeSupport, boolean isMacRandomizationSupport) {
-        String[] splitSsid = config.getWifiSsid().getUtf8Text().toString().split("_");
-        assertEquals(2, splitSsid.length);
-        assertEquals(expectedSsid, splitSsid[0]);
+        assertEquals(expectedSsid, config.getWifiSsid().getUtf8Text().toString());
         assertEquals(expectedApBand, config.getBand());
-        int randomPortion = Integer.parseInt(splitSsid[1]);
-        assertTrue(randomPortion >= RAND_SSID_INT_MIN && randomPortion <= RAND_SSID_INT_MAX);
         if (isSaeSupport) {
             assertEquals(SECURITY_TYPE_WPA3_SAE_TRANSITION, config.getSecurityType());
         } else {

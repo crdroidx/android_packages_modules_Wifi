@@ -59,7 +59,6 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Objects;
-import java.util.Random;
 import java.util.Set;
 
 import javax.annotation.Nullable;
@@ -74,9 +73,6 @@ public class WifiApConfigStore {
             "com.android.server.wifi.WifiApConfigStoreUtil.HOTSPOT_CONFIG_USER_TAPPED_CONTENT";
 
     private static final String TAG = "WifiApConfigStore";
-
-    private static final int RAND_SSID_INT_MIN = 1000;
-    private static final int RAND_SSID_INT_MAX = 9999;
 
     @VisibleForTesting
     static final int SAE_ASCII_MIN_LEN = 1;
